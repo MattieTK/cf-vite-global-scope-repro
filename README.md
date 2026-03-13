@@ -24,6 +24,14 @@ npx vite build && npx wrangler dev
 # => ERROR: Disallowed operation called within global scope...
 ```
 
+### 3. `wrangler deploy` (correct - rejects upload)
+
+```bash
+npx vite build && npx wrangler deploy
+# => A request to the Cloudflare API failed.
+#    Disallowed operation called within global scope... [code: 10021]
+```
+
 ## Expected behaviour
 
 Both `vite dev` and `wrangler dev` / production should throw:
