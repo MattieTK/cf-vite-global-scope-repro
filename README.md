@@ -8,28 +8,32 @@ Cloudflare Workers forbid async I/O operations (`fetch`, `setTimeout`, `setInter
 npm install
 ```
 
-### 1. `vite dev` (bug - no error)
+### 1. `vite dev` (bug — no error)
 
 ```bash
 npx vite dev
 # In another terminal:
 curl http://localhost:5173/
-# => "Hello! The setInterval at global scope did not throw."
+# => "Hello! The setInterval in cache.ts did not throw."
 ```
 
-### 2. `wrangler dev` (correct - throws error)
+### 2. `wrangler dev` (correct — throws error)
 
 ```bash
 npx vite build && npx wrangler dev
-# => ERROR: Disallowed operation called within global scope...
+# In another terminal:
+curl http://localhost:8787/
+# => Error: Disallowed operation called within global scope...
 ```
 
-### 3. `wrangler deploy` (correct - rejects upload)
+### 3. `wrangler deploy` (correct — deploy succeeds, runtime 500)
 
 ```bash
 npx vite build && npx wrangler deploy
-# => A request to the Cloudflare API failed.
-#    Disallowed operation called within global scope... [code: 10021]
+# Deploy succeeds because the setInterval is in a lazily-imported chunk,
+# not the entry module. But the first request triggers the import and fails:
+curl https://<your-worker>.workers.dev/
+# => error code: 1101
 ```
 
 ## Expected behaviour
@@ -59,7 +63,9 @@ In contrast, `wrangler dev` and production load the bundled Worker as a native E
 
 ## Impact
 
-This creates a silent dev/production parity gap. Code that works during development fails on deploy with no prior warning. The pattern of using `setInterval` for cache cleanup at module scope is common in Node.js servers and easy to write without realising it will fail in Workers.
+This creates a silent dev/production parity gap. Code that works during development fails on deploy with no prior warning. The lazy-import case (as demonstrated here) is particularly problematic: the deploy succeeds because Cloudflare only validates the entry module at upload time, but the first request that triggers the lazy import of the offending module returns a 500.
+
+The pattern of using `setInterval` for cache cleanup at module scope is common in Node.js servers and easy to write without realising it will fail in Workers.
 
 ## Environment
 
